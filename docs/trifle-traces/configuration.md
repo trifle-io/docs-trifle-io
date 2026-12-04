@@ -42,6 +42,39 @@ end
 - `serializer_class` — how block return values are serialized (default: `Trifle::Traces::Serializer::Inspect`).
 - `bump_every` — seconds between flushes while tracing (default: `15`).
 - `on(:liftoff|:bump|:wrapup)` — register [callbacks](/trifle-traces/callbacks) for side effects.
+- `stats_config` — an optional `Trifle::Stats::Configuration` for automatic activity metrics (default: `nil`, disabled). Traces does not implicitly use the global Stats configuration.
+
+## Activity metrics
+
+Install and require `trifle-stats`, configure it normally, and pass its configuration to Traces. The SDK writes one activity sample at successful wrapup for live and deferred traces, independently of user callbacks.
+
+This example reuses the existing Mongo Stats client and time buckets with a dedicated collection:
+
+```ruby
+require 'trifle/stats'
+
+defaults = Trifle::Stats.default
+trace_stats = Trifle::Stats::Configuration.new
+trace_stats.driver = Trifle::Stats::Driver::Mongo.new(
+  defaults.driver.client,
+  collection_name: 'trifle_traces_stats',
+  system_tracking: true
+)
+trace_stats.granularities = defaults.granularities
+trace_stats.time_zone = defaults.time_zone
+trace_stats.beginning_of_week = defaults.beginning_of_week
+trace_stats.buffer_enabled = false
+
+Trifle::Traces.configure do |config|
+  config.stats_config = trace_stats
+end
+```
+
+Traces uses the complete trace key as the Stats key and the finalized in-memory record, without querying the index. The payload contains `count`, `states.<state>`, `entries.count`, `duration.count`/`sum`/`square`, and the same duration samples under `duration.states.<state>`. Duration is measured in milliseconds. Trifle App aggregates parent paths when reading activity, so Traces does not write duplicate parent metrics.
+
+Tracking happens after final persistence and artifact cleanup, before user wrapup callbacks. Ignored traces and failed final writes emit no metrics; successful retries emit once. Stats failures produce a warning and do not fail the trace. Tracking also works without persistence drivers, retaining entries for user callbacks. Setting `stats_config = nil` disables it, even when global Stats is configured.
+
+The supplied Stats configuration owns its driver, granularities, timezone, week start, and buffering. Provision the [Mongo Stats driver's indexes](/trifle-stats-rb/drivers/mongo) once before starting workers. In Trifle App, connect the dedicated Stats collection with full joined identifiers and matching time settings. System tracking supplies its activity key catalog. Trace retention does not expire Stats metrics.
 
 ## Per-tracer configuration
 

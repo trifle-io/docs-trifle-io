@@ -39,6 +39,9 @@ identifier. The table stores segments, tags, metadata, context, and counters as
 JSONB. GIN indexes serve segment and tag containment; B-tree indexes serve
 state, start-time, duration, deterministic reference pagination, and expiry.
 
+The nullable `bucket_name TEXT` column stores the selected S3 bucket name.
+File, Memory, and Null data drivers leave it null.
+
 The schema is identical to the Ruby Postgres driver. Either implementation can
 find and search records written by the other.
 

@@ -48,7 +48,7 @@ Each `series` row is either:
 - Order matters. Expression rows can reference previous rows as `a`, `b`, `c`, and so on.
 - Hidden rows still evaluate. Use hidden source rows to feed one visible derived row.
 - Path rows can use wildcards such as `country.*` or `latency.*.count`.
-- Expression rows use the same syntax as transponders.
+- Expression rows share arithmetic and scalar function syntax with transponders. Timeline formulas also support the smoothing and trend functions below.
 - Each row can also set `label`, `visible`, and `color_selector`.
 - For wildcard path rows, leave `label` blank if you want the emitted binding names to stay unchanged.
 
@@ -66,6 +66,69 @@ Each `series` row is either:
 - `mean(a, b, c)`
 - `max(a, b)`
 :::
+
+## Timeline formula functions
+
+Use these functions in Timeseries, Table, and KPI formula rows, and in monitor source series. Each function returns a derived series; it does not change the original row. Category, List, Distribution, and Heatmap formulas do not support timeline functions. These functions are not available in transponders.
+
+| Function | Arguments | Result |
+| --- | --- | --- |
+| `moving_avg(a, n)` | Positive integer constant `n` | Mean of the current bucket and the preceding `n - 1` buckets. |
+| `moving_median(a, n)` | Positive integer constant `n` | Median over the same trailing window. Useful for reducing the effect of spikes. |
+| `ewma(a, alpha)` | Constant `0 < alpha <= 1` | Exponentially weighted average. Smaller alpha produces more smoothing. |
+| `trend_line(a)` | One input series | Ordinary least squares linear regression against elapsed time over the selected range. |
+
+Windows count **buckets**, not minutes or numeric samples. `moving_avg(a, 5)` uses five hourly buckets at `1h` granularity and five minute buckets at `1m` granularity. The current bucket is included, and partial windows are used at the start of the selected range without fetching earlier history.
+
+Missing input points remain gaps in the result. Rolling statistics ignore missing values inside the window while retaining their bucket positions. EWMA starts with the first numeric value and retains its state across gaps. A trend line fits numeric samples using their actual timestamps, preserves input gaps, and requires at least two numeric timestamps.
+
+Changing the selected range or granularity can change the result. KPI formulas apply these transformations before the KPI aggregation. Monitor formulas use the monitor's evaluation range and granularity.
+
+### Show an original line alongside its moving average
+
+Add a path row `a`, then a formula row `b` containing `moving_avg(a, 5)`. Keep both visible to compare them, or hide `a` to display only the smoothed result.
+
+The formula input suggests available functions as you type, including inside nested expressions. Suggestions show the signature and description. Use the arrow keys to highlight a function, then Enter or Tab to insert it, or click a suggestion. Escape dismisses the list. Completion inserts parentheses and places the cursor inside them; completing an existing call preserves its arguments.
+
+```json
+{
+  "id": "orders-smoothed",
+  "type": "timeseries",
+  "title": "Orders and moving average",
+  "chart_type": "line",
+  "legend": true,
+  "series": [
+    { "kind": "path", "path": "orders", "label": "Orders", "visible": true },
+    { "kind": "expression", "expression": "moving_avg(a, 5)", "label": "5-bucket average", "visible": true }
+  ],
+  "w": 12,
+  "h": 4
+}
+```
+
+### Smooth wildcard series independently
+
+Wildcards keep their existing binding and label behavior. This example calculates a separate median for each host. A binding named `web-1` is displayed as `Median: web-1`.
+
+```json
+{
+  "series": [
+    { "kind": "path", "path": "hosts.*.load", "visible": false },
+    { "kind": "expression", "expression": "moving_median(a, 5)", "label": "Median", "visible": true }
+  ]
+}
+```
+
+### Combine functions and formulas
+
+Functions accept expressions as their input and can be nested:
+
+- `moving_avg(a * 10, 5)` smooths a scaled series.
+- `moving_avg(a, 5) / b` combines a rolling average with another earlier row.
+- `ewma(moving_avg(a, 5), 0.3)` applies EWMA to a rolling average.
+- `trend_line(a)` adds a fitted trend for the selected range.
+
+Later formula rows can reference these derived rows by letter. Formula errors identify unknown functions, invalid parameters, or use outside a timeline context. Hampel and CUSUM remain alert strategies; they are not formula functions in this release.
 
 ## Pattern: KPI strip + trend
 
@@ -463,3 +526,11 @@ If you use segments, keep widget paths stable and let segments drive filtering. 
 - If your metric payload is missing paths, widgets render empty. That is not a bug.
 - If an expression depends on missing values or divides by zero, that result is empty for that binding or timestamp.
 :::
+
+## Fields containing dots or stars (unreleased)
+
+Enter `jobs.test\.rb.count` to select the literal job name `test.rb`. Enter `jobs.\*.count` for a job literally named `*`, or `jobs.*.count` to expand wildcard jobs. Autocomplete inserts escaped selectors while annotated labels show literal names. The editable input retains its escape characters.
+
+Use the same paths in Explore, dashboards, monitors, and transponder inputs/outputs. Group `jobs.*` expands each immediate child, including a dotted or literal-star name; generated child selectors stay escaped when saved or reused. A literal-star group such as `jobs.\*` does not expand other jobs.
+
+JSON dashboard exports need transport escaping, for example `{"kind":"path","path":"jobs.test\\.rb.count"}`. Storage names such as `test%2Erb` are not UI selectors. See [Value paths](/trifle-stats-ex/guides/paths).

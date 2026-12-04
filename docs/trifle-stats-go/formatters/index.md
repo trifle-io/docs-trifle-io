@@ -27,3 +27,7 @@ Formatter paths can include `*` to expand dynamic keys (e.g. `events.*.count`). 
 
 - [Timeline](/trifle-stats-go/formatters/timeline)
 - [Category](/trifle-stats-go/formatters/category)
+
+## Escaped value paths
+
+Unreleased: unescaped dots still separate nested fields; `\.` and `\*` select literal dots and stars. See [Value paths](/trifle-stats-go/guides/paths) for input examples, wildcard capabilities, returned names, and coordinated upgrades. Expression transponders still reject unescaped wildcard paths.

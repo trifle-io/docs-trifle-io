@@ -30,6 +30,12 @@ A trace payload accumulates as **parts**: in `:live` mode each flush (liftoff, e
 
 **Artifacts** are named files stored next to the parts — files you attach with `Trifle::Traces.artifact(name, path)`, and trace messages larger than `config.payload_size_limit`, which are offloaded automatically and replaced inline with a `type: :media` entry.
 
+Automated persistence deletes uploaded source files after the final payload and
+index writes succeed at wrapup. Use `cleanup: false` to retain a source; see
+[local file cleanup](/trifle-traces/tags_and_artifacts#local-file-cleanup) for
+retry, ignore, and callback behavior. Direct `write_artifact` calls do not delete
+their sources. File retention cleanup separately removes expired stored traces.
+
 ## Storage layout
 
 File-based drivers (S3, File) share one layout:
@@ -45,7 +51,7 @@ Retention days come first so payload expiry is one lifecycle rule (or one cleanu
 
 A data driver is duck-typed and implements:
 
-- `generate_bucket_id` — returns an `Integer` shard id, chosen once per trace at liftoff and stored as `record.bucket_id`.
+- `generate_bucket_name` — returns a `String` bucket name for S3, or `nil` for File, Memory, and Null. It is chosen once per trace at liftoff and stored as `record.bucket_name`.
 - `write_part(record, part:, entries:)` — persist an array of trace entries. Must raise on failure — the dispatcher re-queues entries and retries on the next flush.
 - `write_artifact(record, name:, payload: nil, path: nil)` — store an inline payload or a file from disk; returns the stored name.
 - `read_part(record, part:)` — return the entries of one part (symbol keys).

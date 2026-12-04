@@ -7,7 +7,7 @@ svg: m6.75 7.5 3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0 0 21 18V6a2.25 2
 
 # Trifle CLI
 
-The Trifle CLI lets you query and push metrics over the Trifle App API or local drivers (`sqlite`, `postgres`, `mysql`, `redis`, `mongo`). It also ships an MCP server mode for AI agents. Trifle App uses reusable organization tokens, while each source-bound request selects one source through `X-Trifle-Source-Id`.
+The Trifle CLI lets you query and push metrics over the Trifle App API or local drivers (`sqlite`, `postgres`, `mysql`, `redis`, `mongo`). Use the Trifle App API to search traces, read entries, and download attachments. The CLI also ships an MCP server mode for AI agents. Trifle App uses reusable organization tokens, and each source-bound request selects one source through `X-Trifle-Source-Id`.
 
 For agent bootstrap flows, use:
 
@@ -21,6 +21,7 @@ For agent bootstrap flows, use:
 - [Configuration](/trifle-cli/configuration)
 - [Getting Started](/trifle-cli/getting-started)
 - [Usage](/trifle-cli/usage)
+- [Traces commands](/trifle-cli/usage#traces)
 - [MCP server](/trifle-cli/mcp)
 - [Changelog](/trifle-cli/changelog)
 

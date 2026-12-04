@@ -76,7 +76,7 @@ an indexed equality match rather than a regular expression.
 
 ## Storage
 
-Each trace is one document: `_id` (normally a `BSON::ObjectId`, which doubles as the trace reference), `key`, `segments` (materialized key-path prefixes), `tags`, `state`, `meta` (JSON string), `context`, `duration`, `counters`, `length`, `parts`, `first_at`, `last_at`, `retention`, `expires_at` and `bucket_id`.
+Each trace is one document: `_id` (normally a `BSON::ObjectId`, which doubles as the trace reference), `key`, `segments` (materialized key-path prefixes), `tags`, `state`, `meta` (JSON string), `context`, `duration`, `counters`, `length`, `parts`, `first_at`, `last_at`, `retention`, `expires_at` and `bucket_name`.
 
 `search` uses exact array-element equality for `segments`, `$in` / `$all` for
 tag groups, exact state, `$gte` / `$lt` for `first_at`, and `$gte` for

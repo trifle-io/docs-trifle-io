@@ -44,6 +44,31 @@ file = '/tmp/screenshot.png'
 Trifle::Traces.artifact(File.basename(file), file)
 ```
 
+## Local file cleanup
+
+With automated persistence, artifact source files are deleted after successful
+`wrapup`, once the final payload and index writes finish, before wrapup callbacks.
+In `:live` mode, earlier uploads keep their local sources until then. Failed
+uploads or final writes retain the files for retry.
+
+Pass `cleanup: false` for a file that should remain on disk, including files
+needed by wrapup callbacks:
+
+```ruby
+Trifle::Traces.artifact('report.csv', '/var/reports/report.csv', cleanup: false)
+```
+
+If the same path is attached more than once, any `cleanup: false` attachment
+preserves it. Callback-only setups, the Null data driver, and direct driver
+`write_artifact` calls leave source files under your control. Ignored live traces
+clean already-uploaded sources at wrapup; ignored deferred traces keep their
+sources because nothing was uploaded.
+
+Cleanup failures are logged without failing an already-persisted trace. Jobs
+terminated before wrapup may leave source files behind; there is no background
+sweep. Payload serialization, gzip, and oversized-message offload use memory
+and do not create local temporary files.
+
 ## Reading artifacts back
 
 ```ruby

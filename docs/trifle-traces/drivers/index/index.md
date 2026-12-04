@@ -28,7 +28,7 @@ Every driver declares this via `capabilities`. The dispatcher validates them at 
 
 ## What gets stored
 
-Each entry carries the [TraceRecord](/trifle-traces/drivers#tracerecord) fields: `reference`, `key`, `segments`, `tags`, `state`, `meta`, `context` (stored metadata), `duration`, `counters`, `length`, `parts`, `first_at`, `last_at`, `retention`, `expires_at` and `bucket_id`. How they map to the backend (document fields, columns) is each driver's choice.
+Each entry carries the [TraceRecord](/trifle-traces/drivers#tracerecord) fields: `reference`, `key`, `segments`, `tags`, `state`, `meta`, `context` (stored metadata), `duration`, `counters`, `length`, `parts`, `first_at`, `last_at`, `retention`, `expires_at` and `bucket_name`. How they map to the backend (document fields, columns) is each driver's choice.
 
 ## The search contract
 

@@ -34,3 +34,7 @@ Paths are dot-separated (`orders.shipped.count`) and refer to nested map values.
 - [Mean](/trifle-stats-go/aggregators/mean)
 - [Min](/trifle-stats-go/aggregators/min)
 - [Max](/trifle-stats-go/aggregators/max)
+
+## Escaped value paths
+
+Unreleased: unescaped dots still separate nested fields; `\.` and `\*` select literal dots and stars. See [Value paths](/trifle-stats-go/guides/paths) for input examples, wildcard capabilities, returned names, and coordinated upgrades. Expression transponders still reject unescaped wildcard paths.

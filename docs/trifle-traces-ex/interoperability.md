@@ -15,7 +15,8 @@ Trifle.Traces 2.0 and Trifle::Traces 2.0 share these contracts:
 - Structured `any`/`all` tag filtering and opaque cursor encoding.
 - JSON payload entry fields and known state/type values.
 - Numbered File and S3 parts, gzip encoding, and artifact paths.
-- Retention prefixes and S3 bucket selection through `bucket_id`.
+- Retention prefixes and S3 bucket names stored as `bucket_name`, independent
+  of the current bucket list's order or membership.
 
 This allows a trace written by a Ruby service to be searched and opened by an
 Elixir service, and vice versa.

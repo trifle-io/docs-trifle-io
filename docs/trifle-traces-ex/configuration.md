@@ -48,9 +48,74 @@ config = Trifle.Traces.Configuration.new(
   `7`.
 - `error_handler` receives `(error, tracer, phase)`.
 - `on_liftoff`, `on_bump`, and `on_wrapup` accept one-argument callbacks.
+- `stats_config` accepts a `Trifle.Stats.Configuration` for automatic activity tracking. Default: `nil`, disabled; the global Stats configuration is not used implicitly.
 
 Callbacks are notification hooks and their return values are ignored.
 Persistence completes before the callback runs.
+
+## Activity metrics
+
+Add the optional Stats dependency to your application, configure Stats normally, and pass its configuration to Traces:
+
+```elixir
+{:trifle_stats, "~> 2.0"}
+```
+
+```elixir
+stats_config = Trifle.Stats.Configuration.configure(
+  Trifle.Stats.Driver.Mongo.new(:mongo, "trifle_traces_stats"),
+  time_zone: "Etc/UTC",
+  track_granularities: ["10m", "1h", "1d"],
+  buffer_enabled: false
+)
+
+Trifle.Traces.configure(
+  index_driver: index_driver,
+  data_driver: data_driver,
+  stats_config: stats_config
+)
+```
+
+Here `:mongo` is your application's existing Mongo connection. Provision the Stats collection and its indexes before starting workers. The supplied configuration owns the driver, granularities, timezone, week start, and buffering; Traces does not change them.
+
+The SDK tracks once after final persistence and artifact cleanup, before user wrapup callbacks, for both live and deferred traces. It uses the complete trace key as the Stats key and the finalized in-memory record without another index query. Values are `count`, `states.<state>`, `entries.count`, `duration.count`/`sum`/`square`, and the same duration samples under `duration.states.<state>`. Duration is measured in milliseconds. This matches Ruby and Trifle App's activity format.
+
+Ignored traces and failed final writes emit no metrics; successful retries emit once. Stats failures are logged without failing the trace. Tracking also works without persistence drivers, retaining entries for user callbacks. Leave `stats_config` unset or pass `nil` to disable tracking. User lifecycle callbacks remain independent.
+
+For Trifle App activity browsing, enable system tracking in your Stats driver and connect the dedicated collection with matching time settings and identifier mode. Parent paths are aggregated when reading activity; the SDK does not write duplicate parent samples. Trace retention does not expire Stats metrics.
+
+## Modes and callbacks
+
+Set `default_mode: :deferred` globally, or pass `mode: :deferred` to
+`start_tracer/2` or `with_tracer/3` for one execution. An explicit mode overrides
+the configuration default; a missing or nil mode uses `default_mode`.
+
+Live traces run liftoff, bump, and wrapup callbacks. Deferred traces skip
+liftoff and bump callbacks and persistence, even with `bump_every: 0`. They
+write one payload part and one index record at wrapup, then run wrapup
+callbacks. This also applies to callback-only configurations.
+
+With persistence configured, the callback snapshot exposes the dispatcher's
+in-memory record as `tracer.trace_record`, or through
+`Trifle.Traces.Tracer.trace_record(tracer)`. After successful wrapup, its
+`duration` (milliseconds), `length`, `parts`, `counters`, `tags`, and
+`bucket_name` match the final persisted metadata without another index query:
+
+```elixir
+on_wrapup: fn tracer ->
+  unless tracer.ignore do
+    record = Trifle.Traces.Tracer.trace_record(tracer)
+    Metrics.trace_finished(record.key, record.duration, record.length)
+  end
+end
+```
+
+The snapshot and its record are immutable. Drivers drain `tracer.data` into
+payload parts, so callbacks should use record metadata for metrics or
+`Trifle.Traces.payload(record)` to read stored entries. Without persistence,
+accumulated entries remain in `tracer.data`.
+
+## Production storage
 
 For a production application that already uses Ecto and PostgreSQL, reuse its
 Repo as the index queryable:

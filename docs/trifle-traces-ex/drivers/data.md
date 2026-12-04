@@ -31,6 +31,15 @@ driver =
 The included adapter uses ExAws. Pass `adapter:` and `client:` to inject
 another implementation of `Trifle.Traces.Driver.Data.S3Client`.
 
+Each trace randomly selects a bucket at liftoff and stores its name in
+`record.bucket_name`. Reads, subsequent writes, and deletes use that name
+directly. You can reorder, add, or remove buckets from the configured list
+without redirecting existing traces; the list selects destinations for new
+traces. Keep removed buckets accessible until their retained payloads expire.
+
+The data driver contract uses `generate_bucket_name/1`, returning an S3 bucket
+name or `nil` for File, Memory, and Null.
+
 Configure retention lifecycle rules once:
 
 ```elixir
@@ -43,3 +52,9 @@ Trifle.Traces.Driver.Data.S3.setup!(
 Both drivers use `retention/key/reference` directories. S3 inserts the
 configured prefix after retention. Payload files are named `data_N.json` or
 `data_N.json.gz`; artifacts live below `artifacts/`.
+
+Automated persistence deletes uploaded artifact source files after final payload
+and index writes succeed at wrapup. Pass `cleanup: false` to `Trifle.Traces.artifact/3`
+to retain a source. See [usage](/trifle-traces-ex/usage#tags-and-artifacts) for
+retry and ignore behavior. Direct driver `write_artifact` calls retain their
+sources. Retention cleanup separately expires stored traces.

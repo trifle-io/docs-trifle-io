@@ -52,10 +52,12 @@ There are two source types:
 
 If you want **Database source** metrics, integrate **Trifle::Stats** (Ruby), **Trifle.Stats** (Elixir), or another Trifle Stats plugin into your app so it writes metrics into your database directly.
 
-If the database is private, choose a connection method before saving the source: direct access, IP allowlist, SSH tunnel, or Private Connector. See [Secure Connections](/trifle-app/databases/secure-connections).
+If the database is private, choose a connection method before saving the source: direct access, IP allowlist, SSH tunnel, or Tailscale. See [Secure Connections](/trifle-app/databases/secure-connections).
 
 Go to **Organization → Tokens** and create a token (or reuse the bootstrap token).  
 For API calls, always pass `X-Trifle-Source-Id`.
+
+Grant the token only what it needs: `read` for queries, `write` for sending metrics and for changing transponders, dashboards, or monitors. A token only reaches the sources it has a grant for. See [Token permissions](/trifle-app/api#token-permissions).
 
 Expected outcome: you have a token and know whether it can write.
 

@@ -41,7 +41,8 @@ Trifle::Traces::Driver::Index::Postgres.setup!(
 
 The table uses JSONB for materialized key segments, tags, metadata, context,
 and counters; `TIMESTAMPTZ` for trace and expiry times; and integer columns for
-duration, payload length, parts, retention, and bucket selection. Setup creates
+duration, payload length, parts, and retention. The nullable `bucket_name TEXT`
+column stores the selected S3 bucket name; other data drivers leave it null. Setup creates
 GIN indexes for segments and tags plus B-tree indexes for state, start time,
 duration, and expiry.
 

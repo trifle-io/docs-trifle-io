@@ -96,3 +96,7 @@ packed = Sample.pack(hash: values)
 Sample.unpack(hash: packed)
 => {"a"=>1, "b"=>{"c"=>22, "d"=>33}}
 ```
+
+## Escaped value paths
+
+Unreleased: unescaped dots still separate nested fields; `\.` and `\*` select literal dots and stars. See [Value paths](/trifle-stats-rb/guides/paths) for input examples, wildcard capabilities, returned names, and coordinated upgrades. Expression transponders still reject unescaped wildcard paths.

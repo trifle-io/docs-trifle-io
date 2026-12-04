@@ -8,6 +8,10 @@ nav_order: 2.5
 
 Bootstrap endpoints are authenticated with an **organization API token** (except `signup` and `login`).
 
+Apart from `GET /bootstrap/me` and `POST /bootstrap/organizations`, they require a
+token with the **`manage`** permission. `signup` and `login` return such a token. See
+[Token permissions](#token-permissions).
+
 Use this flow for agents:
 
 1. `POST /bootstrap/signup` or `POST /bootstrap/login`
@@ -17,6 +21,43 @@ Use this flow for agents:
 5. `POST /bootstrap/databases/:id/setup` (database sources)
 6. (Optional) `POST /bootstrap/tokens` to mint additional organization tokens
 7. Use the token with regular `/api/v1/*` endpoints + `X-Trifle-Source-Id`
+
+## Token permissions
+
+`manage` lets a token administer the organization through this API. It is separate
+from `read` / `write` access to metrics, so a token used by a service to send
+metrics cannot be used to create or widen tokens.
+
+| Token | `manage` |
+| --- | --- |
+| Returned by `POST /bootstrap/login` or `/bootstrap/signup` | Yes |
+| Created in **Organization → Tokens** | Only when **Organization management** is ticked |
+| Created with `POST /bootstrap/tokens` | Only when the request sets `"manage": true` |
+
+A token without `manage` receives:
+
+```json
+{
+  "errors": {
+    "detail": "This token cannot manage the organization. Sign in again (or use a token with the manage permission)."
+  }
+}
+```
+
+with status `403`. The role of the token's owner still applies on top: token
+management needs an owner or admin, and creating databases needs an owner.
+
+Changing or resetting a password revokes that person's `manage` tokens. Log in again
+to get a new one.
+
+## Rate limits
+
+- `signup` and `login`: 10 requests per minute per client IP.
+- `login`: 10 attempts per 10 minutes per email address.
+- All other bootstrap endpoints: 120 requests per minute per token.
+
+Exceeding a limit returns `429` with a `retry-after` header. See
+[Rate limits](/trifle-app/api#rate-limits).
 
 ## Endpoints
 
@@ -50,7 +91,7 @@ name | String | required |  | Organization name.
 display_name | String | required |  | Source name.
 driver | String | required |  | `sqlite`, `postgres`, `mysql`, `redis`, `mongo`.
 sqlite_file | File | optional |  | SQLite upload via `multipart/form-data`.
-file_path | String | optional |  | Manual server path fallback for SQLite.
+file_path | String | optional |  | Manual server path fallback for SQLite. On Trifle Cloud the path is stored inside your organization's SQLite folder.
 ... | Object | optional |  | Driver fields (`host`, `port`, `database_name`, etc.).
 :::
 
@@ -77,7 +118,8 @@ source_id | String | optional |  | Optional source UUID (legacy helper for a sin
 read | Bool | optional | `true` | Source read permission when `source_id` is provided.
 write | Bool | optional | `false` | Source write permission when `source_id` is provided.
 grants | Array<Object> | optional |  | Source grants payload (`source_id`, optional `source_type`, `read`, `write`).
-permissions | Object | optional |  | Full permissions object (`wildcard`, `sources`).
+permissions | Object | optional |  | Full permissions object (`wildcard`, `sources`, `manage`).
+manage | Bool | optional | `false` | Allow the new token to call bootstrap management endpoints.
 :::
 
 :::signature PUT /bootstrap/tokens/:id
@@ -87,6 +129,7 @@ wildcard_read | Bool | optional |  | Global read permission override.
 wildcard_write | Bool | optional |  | Global write permission override.
 grants | Array<Object> | optional |  | Source grants patch payload.
 permissions | Object | optional |  | Full permissions object replacement.
+manage | Bool | optional |  | Grant or remove the `manage` permission. Left unchanged when omitted.
 :::
 
 :::signature DELETE /bootstrap/tokens/:id
@@ -130,3 +173,12 @@ Storage location depends on deployment config:
 - `app.sqliteStorage.backend: s3` stores files in the configured S3-compatible bucket/prefix and caches locally on app nodes for reads.
 
 Upload size is enforced by `TRIFLE_SQLITE_UPLOAD_MAX_BYTES` (Helm: `app.sqliteUpload.maxBytes`).
+
+## Notes on database sources
+
+- On Trifle Cloud, `host` (and the SSH bastion host) must be a public address.
+  Private and internal addresses are rejected with a validation error; use a
+  Tailscale connection for private networks. See
+  [Secure Connections](/trifle-app/databases/secure-connections).
+- On Trifle Cloud, a manual SQLite `file_path` is always placed under your
+  organization's folder, whatever path is sent.

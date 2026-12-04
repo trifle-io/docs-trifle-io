@@ -24,7 +24,11 @@ Replace `<TRIFLE_APP_URL>` with `https://app.trifle.io` or your self-hosted URL.
 
 ## Auth
 
+- **GET /transponders** requires token permission `read=true` for the source.
+- **POST**, **PUT**, and **DELETE** require `write=true`. A read-only token receives `403`.
+
 `Authorization: Bearer <TOKEN>`
+`X-Trifle-Source-Id: <SOURCE_UUID>`
 
 ---
 

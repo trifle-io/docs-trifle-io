@@ -1,6 +1,6 @@
 ---
 title: API Endpoints
-description: HTTP API for metrics, dashboards, and monitors.
+description: HTTP API for metrics, traces, dashboards, and monitors.
 nav_order: 2
 ---
 
@@ -136,8 +136,49 @@ echo $body;
 ```
 :::
 
-- Wildcard and per-source `read` / `write` permissions are enforced by token policy.
-- Write permissions are required for metrics ingestion (`POST /metrics`).
+### Token permissions
+
+An organization token carries three kinds of permission:
+
+| Permission | Grants |
+| --- | --- |
+| `read` (per source or wildcard) | Read endpoints for that source: `GET` requests and `POST /metrics/query`. |
+| `write` (per source or wildcard) | Changes for that source: `POST /metrics`, and `POST` / `PUT` / `DELETE` on transponders, dashboards, and monitors. |
+| `manage` | Organization management through `/bootstrap/*`: listing sources, creating databases and projects, and creating, changing, or deleting tokens. |
+
+- A token only sees the sources it has a grant for. Dashboards and monitors that
+  point at another source are not listed, and requests for them return `404`.
+- A read-only token cannot create, update, or delete anything, including
+  transponders.
+- `manage` is separate from data access. Tokens issued by `/bootstrap/login` and
+  `/bootstrap/signup` have it; tokens created in **Organization → Tokens** or through
+  `POST /bootstrap/tokens` do not, unless requested. See
+  [/bootstrap](/trifle-app/api/bootstrap#token-permissions).
+
+## Rate limits
+
+Credential and management endpoints are rate limited. Metrics ingestion and queries
+are not.
+
+| Endpoints | Limit | Counted per |
+| --- | --- | --- |
+| `POST /bootstrap/login`, `POST /bootstrap/signup` | 10 per minute | Client IP |
+| `POST /bootstrap/login` | 10 per 10 minutes | Email address |
+| Other `/bootstrap/*` endpoints | 120 per minute | Token |
+
+A limited request returns `429` with a `retry-after` header holding the number of
+seconds to wait:
+
+```http
+HTTP/1.1 429 Too Many Requests
+retry-after: 45
+content-type: application/json
+
+{"errors": {"detail": "Too many requests. Try again in 45 seconds."}}
+```
+
+Wait for the `retry-after` period before retrying. Self-hosted operators can change
+or disable limits; see [Security and rate limiting](/trifle-app/deployment/configuration#security-and-rate-limiting).
 
 :::callout note "Self-hosted defaults"
 - If you self-host and keep `features.projects.enabled: false`, project sources are disabled.
@@ -169,6 +210,13 @@ Machine-readable spec is available at:
 }
 ```
 
+@tab 429 Rate limited
+```json
+{
+  "errors": { "detail": "Too many requests. Try again in 45 seconds." }
+}
+```
+
 @tab 422 Query error
 ```json
 {
@@ -185,9 +233,12 @@ Machine-readable spec is available at:
 - `200` / `201` Success.
 - `400` Invalid request or parameter.
 - `401` Missing or invalid token.
-- `403` Token does not have permission (e.g. write with a read-only token).
-- `404` Resource not found.
-- `422` Validation error.
+- `403` Token does not have permission (e.g. write with a read-only token, or a
+  management call with a token that lacks `manage`).
+- `404` Resource not found, or outside the sources the token can access.
+- `413` Request body too large (8 MB limit, except SQLite uploads).
+- `422` Validation error, or a read that covers too many data points (see [Data point limit](/trifle-app/api/metrics#data-point-limit)).
+- `429` Rate limited. See [Rate limits](#rate-limits).
 
 ## Troubleshooting
 
@@ -200,6 +251,7 @@ Machine-readable spec is available at:
 - [/bootstrap](/trifle-app/api/bootstrap)
 - [/source](/trifle-app/api/source)
 - [/metrics](/trifle-app/api/metrics)
+- [/traces](/trifle-app/api/traces)
 - [/transponders](/trifle-app/api/transponders)
 - [/dashboards](/trifle-app/api/dashboards)
 - [/monitors](/trifle-app/api/monitors)

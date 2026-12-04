@@ -22,3 +22,7 @@ Formatters resolve `*` wildcards and also expand map targets when no wildcard is
 ```elixir
 series |> Trifle.Stats.Series.format_timeline("events.count")
 ```
+
+## Escaped value paths
+
+Unreleased: unescaped dots still separate nested fields; `\.` and `\*` select literal dots and stars. See [Value paths](/trifle-stats-ex/guides/paths) for input examples, wildcard capabilities, returned names, and coordinated upgrades. Expression transponders still reject unescaped wildcard paths.

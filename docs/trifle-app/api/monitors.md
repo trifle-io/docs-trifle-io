@@ -14,7 +14,17 @@ Replace `<TRIFLE_APP_URL>` with `https://app.trifle.io` or your self-hosted URL.
 
 ## Auth
 
+- **GET** requests require token permission `read=true` for the source in
+  `X-Trifle-Source-Id`. **POST**, **PUT**, and **DELETE** require `write=true`.
+- A token only reaches monitors whose own source it has a grant for (or any, with
+  a wildcard grant). Monitors of other sources are left out of lists and return
+  `404`.
+- Creating a monitor for, or re-pointing one at, a source needs `write` on that
+  source. When no source is given on create, the source in `X-Trifle-Source-Id` is
+  used.
+
 `Authorization: Bearer <TOKEN>`
+`X-Trifle-Source-Id: <SOURCE_UUID>`
 
 ---
 
@@ -31,7 +41,7 @@ Required on create:
 Conditional requirements:
 
 - `type: report` → `dashboard_id` is required.
-- `type: alert` → `alert_metric_key` + `alert_metric_path` are required.
+- `type: alert` → `alert_metric_key` and a source defined by `alert_series` or the legacy `alert_metric_path` are required.
 
 Optional:
 
@@ -45,6 +55,7 @@ Optional:
 - `delivery_media` (array)
 - `alert_metric_key` (string)
 - `alert_metric_path` (string)
+- `alert_series` (ordered array of path and expression rows)
 - `alert_timeframe` (string, e.g. `1h`, `24h`)
 - `alert_granularity` (string, e.g. `5m`, `1h`)
 - `alert_notify_every` (integer, default: `1`)
@@ -53,6 +64,24 @@ Optional:
 :::callout note "Source types"
 - If you self-host with projects disabled, use `source_type: "database"` only.
 :::
+
+### Timeline formulas in alert sources
+
+Use `alert_series` to compute an alert source from ordered rows. Formula rows reference earlier rows as `a`, `b`, `c`; hidden rows still evaluate. The final row supplies the alert targets, with a separate target for each wildcard binding.
+
+```json
+{
+  "alert_metric_key": "sales",
+  "alert_series": [
+    { "kind": "path", "path": "orders", "visible": false },
+    { "kind": "expression", "expression": "moving_avg(a, 5)", "label": "Average orders", "visible": true }
+  ]
+}
+```
+
+Monitor source formulas support `moving_avg(a, n)`, `moving_median(a, n)`, `ewma(a, alpha)`, and `trend_line(a)`. Calculations use the monitor's evaluation range and granularity before applying its alert strategy. See the [timeline function reference](/trifle-app/guides/widgets#timeline-formula-functions) for parameters, partial windows, missing values, and nesting.
+
+Hampel and CUSUM remain alert strategies configured under `alerts`; they are not callable formula functions.
 
 ### Payload snippets
 
@@ -442,6 +471,7 @@ delivery_channels | Array | optional |  | Delivery channels.
 delivery_media | Array | optional |  | Delivery media.
 alert_metric_key | String | optional |  | Metric key (alert).
 alert_metric_path | String | optional |  | Metric path (alert).
+alert_series | Array | optional |  | Ordered path/expression source rows; final row supplies alert targets. Supports timeline functions.
 alert_timeframe | String | optional |  | Timeframe (alert).
 alert_granularity | String | optional |  | Granularity (alert).
 alert_notify_every | Integer | optional | `1` | Notify every N evaluations.
@@ -768,6 +798,7 @@ delivery_channels | Array | optional |  | Delivery channels.
 delivery_media | Array | optional |  | Delivery media.
 alert_metric_key | String | optional |  | Metric key (alert).
 alert_metric_path | String | optional |  | Metric path (alert).
+alert_series | Array | optional |  | Ordered path/expression source rows; final row supplies alert targets. Supports timeline functions.
 alert_timeframe | String | optional |  | Timeframe (alert).
 alert_granularity | String | optional |  | Granularity (alert).
 alert_notify_every | Integer | optional |  | Notify every N evaluations.

@@ -13,7 +13,12 @@
 Purpose: dashboards + monitors for Trifle Stats data, with an API for metrics and transponders.
 Auth: API token (Bearer) + base URL (`TRIFLE_URL`).
 SaaS vs self-hosted: SaaS includes Projects; self-hosted defaults to Database-only sources.
-Database connectivity: direct, IP allowlist, SSH tunnel, or Private Connector.
+Database connectivity: direct, IP allowlist, SSH tunnel, or Tailscale. On Trifle Cloud (and any deployment in `saas` mode) direct and SSH hosts must be public addresses; private networks go through Tailscale.
+Tokens: organization API tokens only. `read`/`write` are granted per source or as a wildcard; reads need `read`, any create/update/delete needs `write`; dashboards and monitors are limited to sources the token has a grant for. `/bootstrap/*` management needs the separate `manage` permission (login/signup tokens have it).
+Rate limits: sign-in, signup, email, invitation, export, chat and `/bootstrap/*` calls are limited; over-limit API calls get `429` with `retry-after`. Metrics endpoints are not limited. Operator settings (`RATE_LIMIT_*`, `FORCE_SSL`, `DATABASE_SSL`, `ALLOW_PRIVATE_NETWORK_TARGETS`): /trifle-app/deployment/configuration#security-and-rate-limiting.
+Organization: Google SSO domains must be verified with a DNS TXT record (/trifle-app/guides/sso); roles, invitations and seat limits: /trifle-app/guides/members.
+Trace browser: /trifle-app/guides/traces. Trace-enabled databases use dedicated Stats metrics with slash-separated full trace paths. Parent activity is aggregated at read time; attribute filters affect the list only. Payload parts and authenticated attachment downloads use File or S3 storage.
+Internal observability: `TRIFLE_OBSERVABILITY_ENABLED` / Helm `app.observability.enabled` (default true) controls the app's own Oban traces and derived Stats together. Stats and trace metadata use PostgreSQL or MongoDB; payload storage is `none`, File, or S3. Stats buckets default to `1m,1h,1d,1mo` in UTC, and new internal sources open at `6h / 1m`; all of those defaults are configurable. Full ENV/Helm options, Mongo/shared-S3 setup, development MinIO defaults, and secret-handling notes: /trifle-app/deployment/configuration#internal-observability.
 Key docs: /trifle-app/ /trifle-app/api/ /trifle-app/databases/ /trifle-app/databases/secure-connections /trifle-app/cli /trifle-app/mcp /trifle-app/deployment/
 
 Example (CLI):
@@ -158,3 +163,11 @@ with an opaque `(first_at, reference)` cursor.
 ## Notes
 - Use /sitemap.xml for site-wide discovery if needed.
 - Prefer plugin docs over blog posts for authoritative details.
+
+## Escaped Stats value paths (unreleased)
+
+- Ruby: /trifle-stats-rb/guides/paths
+- Elixir: /trifle-stats-ex/guides/paths
+- Go: /trifle-stats-go/guides/paths
+
+Unescaped dots still nest fields; `\.` and `\*` select literal dots and stars. Public selectors, decoded values, and driver encoding are different representations. Coordinate library/app/CLI upgrades; no metadata flag or migration is provided.

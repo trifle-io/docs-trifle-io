@@ -7,13 +7,18 @@ nav_order: 100
 # Changelog
 
 ### **2.0.0.rc1** - *Unreleased*
+  - Feature: Optional `stats_config` enables native activity Stats at successful wrapup, independently of callbacks, with the same count/state/entry/duration payload as Elixir and Trifle App. Disabled by default.
   - Feature: Driver-based persistence. Trace metadata persists through an index driver (`Postgres`, `Mongo`, `Memory`, `Null`) and payloads through a data driver (`S3`, `File`, `Memory`, `Null`).
   - Feature: PostgreSQL index driver with a Ruby/Elixir-compatible JSONB schema, indexed search, stable cursor pagination, and scheduled retention cleanup.
   - Feature: Per-tracer write modes: `:live` (default) and `:deferred` (single write at wrapup for high-volume jobs). Configurable via `sidekiq_options tracer_mode:` or the tracer's `mode:` argument.
+  - Feature: `tracer.trace_record` exposes in-memory persistence metadata for callbacks without querying the index.
+  - Fix: Deferred tracers skip liftoff and bump callbacks and run only wrapup callbacks.
+  - Fix: Sidekiq jobs without a queued `tracer_mode` use the worker class's current option before the configured default, applying worker defaults to already queued jobs.
   - Feature: Read API: `Trifle::Traces.find`, `.search` (segment, structured tag groups, state, start-time range, minimum duration, stable newest-first cursor pagination), `.payload` and `.read_artifact`.
   - Feature: Trace records track monotonic `duration` in integer milliseconds plus persisted-entry counters by state/type and maximum nesting level.
   - Feature: Mongo search indexes use `first_at` for chronological filtering and `_id` as the deterministic tie-breaker.
   - Feature: Retention as data (`retention` days, `expires_at`) mapped to Mongo TTL and S3 lifecycle rules; oversized messages offload to artifacts.
+  - Breaking: Automated persistence removes uploaded artifact source files after successful wrapup. Failed writes retain files for retry; `artifact(..., cleanup: false)` preserves reusable sources.
   - Breaking: `:liftoff` callback return values no longer become `tracer.reference`; references come from the index driver. Callbacks are notification hooks; persistence belongs in drivers.
   - Breaking: persistence errors surface instead of being swallowed; `bump` failures re-queue data and retry on the next flush (`config.error_handler`).
   - Breaking: search tags require `{ any: [...], all: [...] }`; scalar and array shorthand are not supported.

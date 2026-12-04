@@ -48,7 +48,7 @@ or pass `mode: :deferred` to the tracer constructor. `config.default_mode` sets 
 
 ## TraceRecord
 
-Drivers exchange `Trifle::Traces::TraceRecord` value objects with these fields: `reference`, `key`, `state`, `tags`, `meta`, `context`, `duration`, `counters`, `length`, `parts`, `first_at`, `last_at`, `retention`, `expires_at`, `bucket_id`. `record.segments` derives cumulative key-path prefixes (`"a/b/c"` → `["a", "a/b", "a/b/c"]`) used for prefix search.
+Drivers exchange `Trifle::Traces::TraceRecord` value objects with these fields: `reference`, `key`, `state`, `tags`, `meta`, `context`, `duration`, `counters`, `length`, `parts`, `first_at`, `last_at`, `retention`, `expires_at`, `bucket_name`. `record.segments` derives cumulative key-path prefixes (`"a/b/c"` → `["a", "a/b", "a/b/c"]`) used for prefix search.
 
 `duration` is elapsed monotonic time in integer milliseconds. `counters`
 summarizes successfully persisted payload entries:

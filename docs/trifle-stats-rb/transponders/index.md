@@ -57,3 +57,7 @@ series.transpond.expression(
 ## Custom transponders
 
 You can still register custom transponders with `Trifle::Stats::Series.register_transponder`, but the built-in API is intentionally limited to `expression`.
+
+## Escaped value paths
+
+Unreleased: unescaped dots still separate nested fields; `\.` and `\*` select literal dots and stars. See [Value paths](/trifle-stats-rb/guides/paths) for input examples, wildcard capabilities, returned names, and coordinated upgrades. Expression transponders still reject unescaped wildcard paths.

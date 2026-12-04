@@ -10,7 +10,7 @@ Database sources let Trifle App read metrics that your application already write
 
 ## What lives here
 
-- [Secure Connections](/trifle-app/databases/secure-connections): choose between direct access, IP allowlists, SSH tunnels, and Private Connectors.
+- [Secure Connections](/trifle-app/databases/secure-connections): choose between direct access, IP allowlists, SSH tunnels, and Tailscale connections.
 
 ## Source model
 
@@ -18,5 +18,5 @@ Database sources are read-only from Trifle App's perspective. Your application w
 
 :::callout note "Cloud vs self-hosted"
 - In Trifle Cloud, secure connectivity is mostly about letting Trifle reach a database that lives in your network.
-- In self-hosted deployments, Trifle App often runs next to the database already. You may still need SSH tunnels or Private Connectors for multi-cluster, multi-VPC, or stricter isolation setups.
+- In self-hosted deployments, Trifle App often runs next to the database already. You may still need SSH tunnels or Tailscale connections for multi-cluster, multi-VPC, or stricter isolation setups.
 :::

@@ -95,6 +95,13 @@ Expected outcome: the deployment is healthy and the admin user is created.
 - Runs database migrations after install/upgrade.
 - Creates the initial user (if `initialUser.enabled: true`).
 
+Internal Oban traces and their Stats metrics are enabled by default. The production
+default stores PostgreSQL metadata without trace payloads. Configure File or S3
+storage for full narratives and the internal database source, or set
+`app.observability.enabled: false` to disable internal telemetry. See
+[Internal observability options](/trifle-app/deployment/configuration#internal-observability)
+for storage, release-job settings, and examples.
+
 :::callout warn "Don't ship defaults"
 - `app.secretKeyBase` and `initialUser.password` are not optional in real life.
 - If you forget to change them, you deserve whatever happens next.

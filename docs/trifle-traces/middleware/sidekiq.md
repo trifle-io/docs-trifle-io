@@ -12,6 +12,10 @@ nav_order: 1
 
 A tracer is only created when the job payload includes `tracer_key`. Optionally set `tracer_mode` to control the [write mode](/trifle-traces/drivers#write-modes) for all jobs of the class.
 
+An explicit `tracer_mode` in the queued payload takes priority. If it is absent or `nil`, the middleware reads the worker class's current Sidekiq option, then falls back to `config.default_mode`. This applies new worker defaults to already queued jobs without adding an application tracer subclass.
+
+Deferred jobs skip liftoff and bump callbacks and persistence. They persist once at wrapup and execute only wrapup callbacks.
+
 ```ruby
 class DeleteItemIfOld
   include Sidekiq::Worker

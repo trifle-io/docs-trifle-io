@@ -2,7 +2,18 @@ openapi: 3.0.0
 info:
   title: Trifle App API
   version: 1.0.0
-  description: HTTP API for Trifle App metrics, dashboards, monitors, and transponders.
+  description: |
+    HTTP API for Trifle App metrics, traces, dashboards, monitors, and transponders.
+
+    Token permissions: `read` and `write` are granted per source (or as a wildcard).
+    Read endpoints need `read`; endpoints that create, update, or delete need
+    `write`. Dashboards and monitors are additionally limited to the sources the
+    token has a grant for. `/bootstrap/*` management endpoints need the separate
+    `manage` permission, which login and signup tokens have.
+
+    Rate limits: credential and management endpoints return `429` with a
+    `retry-after` header (seconds) when called too often. Metrics endpoints are not
+    rate limited.
 servers:
   - url: https://app.trifle.io/api/v1
     description: Trifle SaaS
@@ -17,6 +28,7 @@ tags:
   - name: Bootstrap
   - name: Source
   - name: Metrics
+  - name: Traces
   - name: Transponders
   - name: Dashboards
   - name: Monitors
@@ -59,6 +71,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "422":
           description: Validation error
           content:
@@ -90,6 +104,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /bootstrap/me:
     get:
@@ -236,6 +252,7 @@ paths:
     get:
       tags: [Bootstrap]
       summary: List organization tokens
+      description: Requires a token with the `manage` permission.
       responses:
         "200":
           description: OK
@@ -243,9 +260,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BootstrapTokenListResponse"
+        "403":
+          $ref: "#/components/responses/ManageRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       tags: [Bootstrap]
       summary: Create organization token
+      description: |
+        Requires a token with the `manage` permission. The new token is data-only
+        unless `manage: true` is sent.
       requestBody:
         required: true
         content:
@@ -260,7 +284,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/BootstrapCreateTokenResponse"
         "403":
-          description: Forbidden
+          description: Forbidden. The token lacks `manage`, or its owner is not an organization owner or admin.
           content:
             application/json:
               schema:
@@ -271,11 +295,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /bootstrap/tokens/{id}:
     put:
       tags: [Bootstrap]
       summary: Update organization token
+      description: Requires a token with the `manage` permission. `manage` on the target token is left unchanged unless sent.
       parameters:
         - in: path
           name: id
@@ -295,15 +322,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BootstrapCreateTokenResponse"
+        "403":
+          $ref: "#/components/responses/ManageRequired"
         "404":
           description: Token not found
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags: [Bootstrap]
       summary: Delete organization token
+      description: Requires a token with the `manage` permission.
       parameters:
         - in: path
           name: id
@@ -439,6 +471,241 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /traces:
+    parameters:
+      - $ref: "#/components/parameters/SourceIdHeader"
+    get:
+      tags: [Traces]
+      summary: Search traces
+      description: Requires read access to a trace-enabled database. Results are newest first by start time and descending reference.
+      parameters:
+        - name: path
+          in: query
+          description: Case-sensitive trace path or slash-delimited prefix.
+          schema:
+            type: string
+          example: jobs/calculation
+        - name: tags
+          in: query
+          description: Exact, case-sensitive tags. The server also accepts repeated tags[] parameters.
+          style: form
+          explode: false
+          schema:
+            type: array
+            maxItems: 20
+            items:
+              type: string
+        - name: tag_mode
+          in: query
+          schema:
+            type: string
+            enum: [all, any]
+            default: all
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum: [running, success, warning, error]
+        - name: from
+          in: query
+          description: Inclusive start time.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Exclusive start time.
+          schema:
+            type: string
+            format: date-time
+        - name: duration_min
+          in: query
+          description: Minimum duration in milliseconds, inclusive.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          description: Previous next_cursor value. Reuse the source and filters from the previous request.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Trace summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceSearchResponse"
+        "400":
+          $ref: "#/components/responses/TraceBadRequest"
+        "401":
+          $ref: "#/components/responses/TraceUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraceForbidden"
+        "404":
+          $ref: "#/components/responses/TraceNotFound"
+        "503":
+          $ref: "#/components/responses/TraceStorageUnavailable"
+
+  /traces/{reference}:
+    parameters:
+      - $ref: "#/components/parameters/SourceIdHeader"
+      - $ref: "#/components/parameters/TraceReference"
+    get:
+      tags: [Traces]
+      summary: Read trace metadata
+      responses:
+        "200":
+          description: Trace metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceDetailResponse"
+        "400":
+          $ref: "#/components/responses/TraceBadRequest"
+        "401":
+          $ref: "#/components/responses/TraceUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraceForbidden"
+        "404":
+          $ref: "#/components/responses/TraceNotFound"
+        "503":
+          $ref: "#/components/responses/TraceStorageUnavailable"
+
+  /traces/{reference}/entries:
+    parameters:
+      - $ref: "#/components/parameters/SourceIdHeader"
+      - $ref: "#/components/parameters/TraceReference"
+    get:
+      tags: [Traces]
+      summary: Read a page of trace entries
+      description: Each page reads from a single stored part. Follow both coordinates in pagination.next to continue.
+      parameters:
+        - name: part
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: row
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+      responses:
+        "200":
+          description: Trace entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceEntriesResponse"
+        "400":
+          $ref: "#/components/responses/TraceBadRequest"
+        "401":
+          $ref: "#/components/responses/TraceUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraceForbidden"
+        "404":
+          $ref: "#/components/responses/TraceNotFound"
+        "503":
+          $ref: "#/components/responses/TraceStorageUnavailable"
+
+  /traces/{reference}/attachments:
+    parameters:
+      - $ref: "#/components/parameters/SourceIdHeader"
+      - $ref: "#/components/parameters/TraceReference"
+    get:
+      tags: [Traces]
+      summary: List trace attachments
+      description: Each page scans up to 10 stored parts. Follow pagination.next_after_part even if the page is empty.
+      parameters:
+        - name: after_part
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Attachment descriptors
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceAttachmentsResponse"
+        "400":
+          $ref: "#/components/responses/TraceBadRequest"
+        "401":
+          $ref: "#/components/responses/TraceUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraceForbidden"
+        "404":
+          $ref: "#/components/responses/TraceNotFound"
+        "503":
+          $ref: "#/components/responses/TraceStorageUnavailable"
+
+  /traces/{reference}/attachments/{attachment_id}:
+    parameters:
+      - $ref: "#/components/parameters/SourceIdHeader"
+      - $ref: "#/components/parameters/TraceReference"
+      - name: attachment_id
+        in: path
+        required: true
+        description: Opaque file ID returned by the attachment list or trace entry.
+        schema:
+          type: string
+    get:
+      tags: [Traces]
+      summary: Download trace attachment
+      responses:
+        "200":
+          description: File bytes
+          headers:
+            Content-Disposition:
+              description: Attachment disposition and stored filename.
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/TraceBadRequest"
+        "401":
+          $ref: "#/components/responses/TraceUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraceForbidden"
+        "404":
+          $ref: "#/components/responses/TraceNotFound"
+        "413":
+          description: Attachment exceeds the download limit (1 GiB by default).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/TraceStorageUnavailable"
 
   /transponders:
     parameters:
@@ -751,6 +1018,74 @@ components:
       schema:
         type: string
       description: Source UUID used to scope source-bound API calls.
+
+    TraceReference:
+      in: path
+      name: reference
+      required: true
+      description: Exact trace reference from the trace index.
+      schema:
+        type: string
+
+  responses:
+    TooManyRequests:
+      description: Rate limited. Retry after the number of seconds in the `retry-after` header.
+      headers:
+        retry-after:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            errors:
+              detail: "Too many requests. Try again in 45 seconds."
+    ManageRequired:
+      description: The token does not have the `manage` permission.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            errors:
+              detail: "This token cannot manage the organization. Sign in again (or use a token with the manage permission)."
+
+    TraceBadRequest:
+      description: Invalid parameter or missing or invalid source header.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    TraceUnauthorized:
+      description: Authentication failed for the token and source.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    TraceForbidden:
+      description: Read permission is required and the source must be active.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    TraceNotFound:
+      description: Traces are unavailable for the source, or the requested trace, part, row, or attachment does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    TraceStorageUnavailable:
+      description: The trace index or payload store could not be read.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
 
   schemas:
     HealthResponse:
@@ -1066,6 +1401,7 @@ components:
           type: string
         permissions:
           type: object
+          description: "`wildcard` and per-source `sources` grants (`read` / `write`), plus the `manage` flag."
           additionalProperties: true
         created_by:
           type: string
@@ -1100,6 +1436,9 @@ components:
           type: boolean
         wildcard_write:
           type: boolean
+        manage:
+          type: boolean
+          description: Allow the token to call `/bootstrap/*` management endpoints. Defaults to false on create; unchanged on update when omitted.
         source_type:
           type: string
           enum: [database, project]
@@ -1179,6 +1518,173 @@ components:
               type: string
               example: UTC
 
+    TraceSummary:
+      type: object
+      required: [reference, path, state, tags, first_at, last_at, duration_ms, entry_count, part_count]
+      properties:
+        reference:
+          type: string
+        path:
+          type: string
+        state:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        first_at:
+          type: string
+          format: date-time
+        last_at:
+          type: string
+          format: date-time
+          nullable: true
+        duration_ms:
+          type: integer
+          format: int64
+        entry_count:
+          type: integer
+        part_count:
+          type: integer
+
+    TraceSearchResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TraceSummary"
+        pagination:
+          type: object
+          required: [next_cursor]
+          properties:
+            next_cursor:
+              type: string
+              nullable: true
+              description: Opaque cursor for the next page, or null at the end.
+
+    TraceDetailResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          allOf:
+            - $ref: "#/components/schemas/TraceSummary"
+            - type: object
+              required: [meta, context, counters, retention_days, expires_at]
+              properties:
+                meta:
+                  description: Stored trace arguments as JSON, commonly an object or array.
+                context:
+                  type: object
+                  additionalProperties: true
+                counters:
+                  type: object
+                  additionalProperties: true
+                retention_days:
+                  type: integer
+                  nullable: true
+                expires_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+
+    TraceEntry:
+      type: object
+      required: [part, row, at, type, state, level, message, size]
+      properties:
+        part:
+          type: integer
+          minimum: 1
+        row:
+          type: integer
+          minimum: 0
+        at:
+          description: Timestamp as stored. Usually Unix seconds with fractional precision.
+          anyOf:
+            - type: number
+              nullable: true
+            - type: string
+        type:
+          type: string
+          nullable: true
+        state:
+          type: string
+          nullable: true
+        level:
+          type: integer
+          nullable: true
+        message:
+          description: Stored entry content. A media entry contains the attachment filename.
+        size:
+          type: integer
+          format: int64
+          nullable: true
+          description: Attachment size in bytes, when available.
+        attachment:
+          $ref: "#/components/schemas/TraceAttachment"
+
+    TraceEntriesResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TraceEntry"
+        pagination:
+          type: object
+          required: [next]
+          properties:
+            next:
+              type: object
+              nullable: true
+              required: [part, row]
+              description: Coordinates for the next page, or null at the end.
+              properties:
+                part:
+                  type: integer
+                  minimum: 1
+                row:
+                  type: integer
+                  minimum: 0
+
+    TraceAttachment:
+      type: object
+      required: [id, name, size, download_url]
+      properties:
+        id:
+          type: string
+          description: Opaque, trace-local attachment ID.
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+          nullable: true
+          description: File size in bytes, when available.
+        download_url:
+          type: string
+          description: Origin-relative download URL. Send the same source and authorization headers.
+
+    TraceAttachmentsResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TraceAttachment"
+        pagination:
+          type: object
+          required: [next_after_part]
+          properties:
+            next_after_part:
+              type: integer
+              nullable: true
+              description: The after_part value for the next page, or null at the end.
+
     MetricsSeriesResponse:
       type: object
       properties:
@@ -1198,6 +1704,7 @@ components:
 
     MetricsCreateRequest:
       type: object
+      description: Metric keys are opaque identifiers. Values use escaped public paths; coordinate upgrades with all Stats readers and writers.
       required: [key, values, at]
       properties:
         operation:
@@ -1214,6 +1721,7 @@ components:
         values:
           type: object
           additionalProperties: true
+          description: 'Unescaped dots nest fields. Use \. for literal dots and \* for literal stars; JSON strings require doubled backslashes. Returned value keys are decoded literal names.'
           example: { count: 1 }
         untracked:
           type: boolean
@@ -1244,7 +1752,7 @@ components:
           type: string
         value_path:
           type: string
-          description: Required for aggregate/timeline/category
+          description: 'Required for aggregate/timeline/category. Unescaped dots separate fields; \. and \* select literal dots and stars. Do not supply storage percent encoding.'
         aggregator:
           type: string
           description: Required for aggregate (sum, mean, min, max)
@@ -1296,6 +1804,7 @@ components:
 
     TransponderRequest:
       type: object
+      description: 'Input and response paths accept \. and \*. Unescaped wildcard paths are rejected; multiplication in expression text is unaffected.'
       properties:
         name:
           type: string

@@ -216,3 +216,7 @@ trifle://metrics?from=2026-01-24T00:00:00Z&to=2026-01-25T00:00:00Z&granularity=1
 trifle://metrics/event::signup?from=2026-01-24T00:00:00Z&to=2026-01-25T00:00:00Z&granularity=1h
 trifle://transponders
 ```
+
+## Literal value-path characters (unreleased)
+
+MCP JSON arguments use the same public path grammar as the CLI and app: `"jobs.test\\.rb"` selects `jobs → test.rb`, and `"jobs.\\*"` selects a literal star. Do not supply driver percent encoding. Single-path tools continue rejecting real wildcard selectors. See [Value paths](/trifle-stats-go/guides/paths).

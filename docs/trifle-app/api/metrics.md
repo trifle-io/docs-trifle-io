@@ -793,3 +793,25 @@ echo $body;
 - Missing `aggregator` in aggregate mode returns `422`.
 - Wildcards in `value_path` are rejected.
 :::
+
+## Data point limit
+
+A single read (`GET /metrics` or `POST /metrics/query`) may cover at most 100,000 data points. A request over the limit is refused before the source is queried, with `422` and code `point_limit_exceeded`:
+
+```json
+{ "errors": { "detail": "This range covers more than 100000 data points at 1m granularity. Choose a shorter timeframe or a coarser granularity.", "code": "point_limit_exceeded" } }
+```
+
+`POST /metrics/query` returns the message under `errors.error` instead of `errors.detail`. Shorten the range, use a coarser granularity, or split the range across several requests. One month at `1m` fits; self-hosted installs can change the limit with the `:series_max_points` application setting.
+
+## Literal dots and stars (unreleased)
+
+Value paths use `.` for nesting, `\.` for a literal dot, `\*` for a literal star, and `\\` for a literal backslash. These rules also apply to `values` map keys on writes. The metric `key` itself is an opaque identifier.
+
+```json
+{"values":{"jobs.test\\.rb":2,"jobs.test.rb":1,"jobs.\\*":3}}
+```
+
+Returned values contain literal keys: `{"jobs":{"test.rb":2,"test":{"rb":1},"*":3}}`. Path lists and saved selectors use escaped public syntax, never storage percent codes. JSON path arguments use strings such as `"jobs.test\\.rb"` and `"jobs.\\*"`. URL-encode the whole query parameter normally; do not manually encode field names as `%2E`.
+
+Single-path operations and expression transponders reject unescaped stars but accept `\*`. See the [path guide](/trifle-stats-ex/guides/paths). Upgrade the app and every writer together; no source flag or migration is required.

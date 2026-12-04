@@ -18,3 +18,7 @@ This file is intentionally short. Use plugin-specific llms files for detailed do
 ## Notes
 - Use `/sitemap.xml` for site-wide discovery if needed.
 - Prefer plugin docs over blog posts for authoritative details.
+
+## Escaped Stats value paths (unreleased)
+
+Language examples and the driver storage contract are documented at `/trifle-stats-rb/guides/paths`, `/trifle-stats-ex/guides/paths`, and `/trifle-stats-go/guides/paths`. Unescaped dots still nest fields; explicit escapes preserve literal dots and stars. Driver percent encoding is not public path syntax. Updated readers and writers must be deployed together.

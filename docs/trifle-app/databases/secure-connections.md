@@ -12,7 +12,7 @@ Trifle App supports several ways to reach database sources. Pick the smallest co
 - **Self-hosted, same cluster/VPC**: use direct connection.
 - **Trifle Cloud with a public firewall**: use direct connection plus IP allowlist.
 - **Private network with a bastion**: use SSH tunnel.
-- **No inbound network path, multiple clusters, or stronger isolation**: use Private Connector.
+- **No inbound network path, multiple clusters, or stronger isolation**: use Tailscale.
 :::
 
 ## Options at a glance
@@ -22,7 +22,7 @@ Trifle App supports several ways to reach database sources. Pick the smallest co
 | Direct | Self-hosted Trifle App near the database | No, if already on the same private network | Trifle App connects to the database host directly. |
 | Direct + IP allowlist | Trifle Cloud to a database with a controlled public endpoint | Yes, from Trifle Cloud egress IPs | Add Trifle egress IPs to the database firewall or security group. |
 | SSH tunnel | Private database behind a bastion host | Yes, SSH to the bastion | Trifle App opens an SSH tunnel, then connects to the private database through it. |
-| Private Connector | Networks that do not allow inbound traffic from Trifle | No | A container inside your network polls Trifle over outbound HTTPS and handles private connectivity. |
+| Tailscale | Databases and storage in a private tailnet | No public database endpoint | Trifle enrolls a device in your tailnet and streams requests through its shared gateway. |
 
 ## Direct connection
 
@@ -35,6 +35,29 @@ This is usually the right choice for:
 - Development and staging environments where the database is intentionally reachable.
 
 When creating or editing a database source, set **Connection Method** to **Direct + IP allowlist** and enter the normal database host, port, database name, and credentials. If Trifle App already runs on the same private network as the database, no allowlist step is needed.
+
+:::callout note "Trifle Cloud accepts public hosts only"
+On Trifle Cloud, a direct connection must use a public address. Hosts that point
+into a private or internal network are rejected when you save the source, with
+"must be a public host":
+
+- private, loopback, link-local and metadata addresses (`10.x`, `172.16–31.x`,
+  `192.168.x`, `127.x`, `169.254.x`, and IPv6 equivalents)
+- names without a dot, and names ending in `.local`, `.internal`, `.svc` or
+  `.cluster.local`
+
+The same rule applies to the **Bastion Host** of an SSH tunnel and to the S3
+endpoint for trace payloads.
+
+A direct **MongoDB** source on Trifle Cloud talks only to the host you enter and
+does not discover other replica-set members. Enter a mongos or the primary; if the
+primary changes, update the source. To reach a private network from Trifle Cloud, use an
+SSH tunnel through a publicly reachable bastion, or [Tailscale](#tailscale).
+
+Self-hosted deployments allow private hosts by default. Operators can change this
+with `ALLOW_PRIVATE_NETWORK_TARGETS`; see
+[Private address protection](/trifle-app/deployment/configuration#private-address-protection).
+:::
 
 :::callout warn "Avoid public-by-default databases"
 Direct does not mean unauthenticated. Keep database authentication, TLS, firewall rules, and least-privilege database users in place.
@@ -83,200 +106,48 @@ Recommended bastion setup:
 - Pin the bastion host key fingerprint in Trifle.
 - Rotate the key if access is no longer needed.
 
-## Private Connector
+## Tailscale
 
-Private Connector is the outbound-only option. It is a small container image that runs inside your network and connects back to Trifle over HTTPS. You do not open inbound firewall rules from Trifle Cloud to your network.
+Trifle connects directly to database protocols through a shared network gateway. Each named organization connection has its own Tailscale device identity. Customers do not run a separate Trifle gateway container. You need Tailscale on the destination host, or an approved subnet router for services such as managed databases.
 
-:::callout note "Availability"
-The connector registers with Trifle, reports health, checks database reachability, and serves connector-backed database queries over outbound HTTPS.
-:::
+### Add a connection
 
-Use Private Connector when:
+1. In Tailscale, create a dedicated tag for Trifle and grant it access to only the database and storage ports you need.
+2. Generate a tagged **auth key** with ephemeral mode off. A single-use, preapproved key is suitable. See [Tailscale auth keys](https://tailscale.com/docs/features/access-control/auth-keys).
+3. Open **Organization → Connections**, enter a name and paste the `tskey-auth-*` key. Owners and admins can manage connections.
+4. Approve the device in Tailscale if required. Use **Refresh status** to check immediately. Background health checks also finish enrollment and clear the saved key after the device connects.
+5. Edit the database source, choose **Tailscale**, select the connection and enter the destination's Tailscale IP or MagicDNS hostname and normal database credentials.
 
-- Your database has no public endpoint.
-- Your security policy rejects inbound SSH from SaaS services.
-- You run databases across multiple clusters, VPCs, regions, or customer-isolated networks.
-- You want a separate connector per network boundary.
+An API access token is a management credential; it cannot join a tailnet. You can generate an auth key through the Tailscale API and supply the resulting key to Trifle. Browser OAuth enrollment is not part of this version.
 
-### Create a connector
+### Addresses and supported sources
 
-1. Go to **Organization -> Connectors**.
-2. Click **New connector**.
-3. Give it a descriptive name, such as `Production VPC` or `EU Redis Cluster`.
-4. Copy the token immediately. It is only shown once.
-5. Run the generated install command inside the network that can reach the database.
+PostgreSQL, MySQL, MongoDB and Redis Stats sources work through the gateway. PostgreSQL and MongoDB trace indexes use the same database connection. For private S3/MinIO payloads and attachments, choose the separate **Storage network** in the Traces section and provide its explicit HTTP(S) endpoint. Public S3 may keep **Direct / public** even when the index is private.
 
-The generated command includes the connector ID and one-time token. Choose the deployment shape that matches your environment:
+Use a Tailscale peer IP, MagicDNS hostname, or a literal IP behind an approved subnet router. Custom/split DNS names and exit-node routes are unsupported. Identical addresses in different organizations stay separate. MongoDB uses one configured endpoint; replica-set/SRV discovery and automatic topology failover are unsupported, as are Redis Cluster/Sentinel. Database TLS continues to verify the original hostname. Private S3 retains its hostname, TLS verification and request signing.
 
-::::tabs
-@tab Docker
+Filesystem payloads and SQLite remain local to the App. A Tailscale connection does not make a remote directory available.
 
-```sh
-docker run -d --name trifle-connector \
-  -e TRIFLE_CLOUD_URL='https://app.trifle.io' \
-  -e TRIFLE_CONNECTOR_ID='<connector-id>' \
-  -e TRIFLE_CONNECTOR_TOKEN='<one-time-token>' \
-  -e TRIFLE_CONNECTOR_NAME='Production VPC' \
-  -e TRIFLE_CONNECTOR_ALLOWED_HOSTS='db.internal:5432' \
-  trifle/connector:latest
-```
+### Disconnect and reauthorize
 
-@tab Kubernetes
+**Disconnect** stops active streams and prevents further connections. Remove the old Trifle device in the Tailscale admin console as well. **Reauthorize** enrolls a new device with a fresh auth key. A connection can only be deleted after its database and storage sources are reassigned.
 
-```sh
-cat > trifle-connector.yaml <<'YAML'
-apiVersion: v1
-kind: Secret
-metadata:
-  name: trifle-connector
-type: Opaque
-stringData:
-  TRIFLE_CONNECTOR_TOKEN: '<one-time-token>'
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: trifle-connector
-  labels:
-    app.kubernetes.io/name: trifle-connector
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: trifle-connector
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: trifle-connector
-    spec:
-      containers:
-        - name: connector
-          image: trifle/connector:latest
-          imagePullPolicy: Always
-          env:
-            - name: TRIFLE_CLOUD_URL
-              value: 'https://app.trifle.io'
-            - name: TRIFLE_CONNECTOR_ID
-              value: '<connector-id>'
-            - name: TRIFLE_CONNECTOR_NAME
-              value: 'Production VPC'
-            - name: TRIFLE_CONNECTOR_ALLOWED_HOSTS
-              value: 'db.internal:5432'
-            - name: TRIFLE_CONNECTOR_HEALTH_ADDR
-              value: '0.0.0.0:8080'
-            - name: TRIFLE_CONNECTOR_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: trifle-connector
-                  key: TRIFLE_CONNECTOR_TOKEN
-          ports:
-            - name: http
-              containerPort: 8080
-          readinessProbe:
-            httpGet:
-              path: /readyz
-              port: http
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          livenessProbe:
-            httpGet:
-              path: /healthz
-              port: http
-            initialDelaySeconds: 10
-            periodSeconds: 30
-YAML
+### Self-hosted deployment
 
-kubectl apply -f trifle-connector.yaml
-```
-::::
+Enable the shared gateway and configure App-to-gateway mutual TLS. The gateway needs durable encrypted state and runs as one replica; App replicas can scale independently. See [Network gateway deployment](/trifle-app/deployment/network-gateway).
 
-Then edit the database source:
+### Upgrade from Private Connector
 
-1. Set **Connection Method** to **Private Connector**.
-2. Choose the connector.
-3. Keep database credentials on the database source. Do not put database usernames or passwords into the connector container environment.
+Private Connector has been retired. Upgrades preserve database sources and credentials, but mark former connector sources as requiring setup. Choose and test a connection explicitly to restore access. Old connector tokens and jobs are removed, old endpoints return HTTP 410, and old customer connector containers should be stopped. This migration cannot be rolled back without a database backup.
 
-### Connector environment
-
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `TRIFLE_CONNECTOR_TOKEN` | Yes | | Bearer token issued when you create the connector. |
-| `TRIFLE_CLOUD_URL` | No | `https://app.trifle.io` | Trifle App base URL. Use your own host for self-hosted control planes. |
-| `TRIFLE_CONNECTOR_ID` | No | container hostname | Stable connector identifier. The generated command sets this. |
-| `TRIFLE_CONNECTOR_NAME` | No | | Human-readable connector name. |
-| `TRIFLE_CONNECTOR_ALLOWED_HOSTS` | Yes | | Comma-separated allowlist such as `db.internal:5432,redis.internal:6379,10.20.0.0/16`. Connector-backed database checks and queries are blocked unless the target is allowed. |
-| `TRIFLE_CONNECTOR_CAPABILITIES` | No | `postgres,mysql,mongo,redis` | Capabilities reported to Trifle. |
-| `TRIFLE_CONNECTOR_HEALTH_ADDR` | No | `127.0.0.1:8080` | Local health server bind address. |
-| `TRIFLE_CONNECTOR_POLL_INTERVAL` | No | `5s` | Control-plane polling interval. Numeric values are seconds. |
-| `TRIFLE_CONNECTOR_HEARTBEAT_INTERVAL` | No | `30s` | Heartbeat interval. Numeric values are seconds. |
-| `TRIFLE_CONNECTOR_REQUEST_TIMEOUT` | No | `15s` | Control-plane request timeout. |
-| `TRIFLE_CONNECTOR_CA_FILE` | No | | PEM bundle for private CAs. |
-| `TRIFLE_CONNECTOR_INSECURE_SKIP_VERIFY` | No | `false` | Disables TLS verification. Development only. |
-| `TRIFLE_CONNECTOR_CONTROL_PLANE_DISABLED` | No | `false` | Runs health checks only, useful for deployment smoke tests. |
-
-:::callout warn "Connector names are final"
-Use the `TRIFLE_CONNECTOR_*` variables and the `trifle/connector` image. Older `TRIFLE_AGENT_*` names are not supported.
-:::
-
-### Allowed hosts
-
-`TRIFLE_CONNECTOR_ALLOWED_HOSTS` is the connector's network guardrail. Keep it as narrow as practical.
-
-Supported entries:
-
-- `host` - any port on that host.
-- `host:port` - one host and one port.
-- `*.svc.cluster.local` - subdomains only.
-- `10.20.0.0/16` - CIDR range.
-- `*` - any host, useful only for short development tests.
-
-Prefer explicit `host:port` rules in production.
-
-### Health checks
-
-The image includes a Docker health check:
-
-```sh
-docker inspect --format '{{json .State.Health}}' trifle-connector
-```
-
-If you expose the health endpoint locally, the connector serves:
-
-- `GET /healthz` - process health.
-- `GET /readyz` - runtime status, including last heartbeat, last poll, and last error.
-
-To expose it:
-
-```sh
-docker run -d --name trifle-connector \
-  -p 8080:8080 \
-  -e TRIFLE_CONNECTOR_HEALTH_ADDR='0.0.0.0:8080' \
-  -e TRIFLE_CONNECTOR_TOKEN='<one-time-token>' \
-  -e TRIFLE_CONNECTOR_ALLOWED_HOSTS='db.internal:5432' \
-  trifle/connector:latest
-```
-
-Do not expose the health endpoint publicly unless your platform adds its own authentication and network controls.
-
-## Credentials and rotation
-
-Database credentials are configured on the database source and stored by Trifle App. Use least-privilege database users that can read Trifle Stats tables, collections, or keys.
-
-Recommended rotation practices:
-
-- Rotate database passwords independently from connection method changes.
-- Rotate SSH keys by creating a new Trifle public key and removing the old key from the bastion.
-- Rotate connector access by deleting the connector and creating a new one, then updating database sources to use the new connector.
-- Remove unused direct allowlist IPs and connector allowed-host entries.
-
-## Troubleshooting
+### Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
-| Direct connection times out | Database firewall, cloud security group, DNS, and whether Trifle's egress IPs are allowlisted. |
-| SSH tunnel fails before database connection | Bastion hostname, SSH port, username, authorized key, and host key fingerprint. |
-| Connector remains pending | Container logs, `TRIFLE_CLOUD_URL`, `TRIFLE_CONNECTOR_TOKEN`, TLS trust, and outbound HTTPS access. |
-| Connector blocks a target | `TRIFLE_CONNECTOR_ALLOWED_HOSTS` must include the exact host or CIDR and, if specified, the target port. |
-| Works in self-hosted but not Trifle Cloud | Cloud needs an explicit network path: IP allowlist, SSH tunnel, or Private Connector. |
-
-When in doubt, start with the narrowest possible target and test one database host and port at a time.
+| Enrollment pending | Auth key validity, gateway outbound connectivity and Tailscale device approval/signing. |
+| Connected but queries fail | Grants for the destination port, approved subnet routes, database listener and credentials. |
+| "must be a public host" when saving | A direct or SSH host points at a private address while private targets are not allowed. Use Tailscale, or see [Private address protection](/trifle-app/deployment/configuration#private-address-protection). |
+| Hostname cannot be reached | Use a MagicDNS peer name or the subnet destination's literal IP; custom DNS is unsupported. |
+| TLS failure | Certificate trust and original hostname; the gateway does not disable verification. |
+| Gateway unavailable | Self-hosted gateway URL, certificates, state key, persistent volume and service health. |
+| Slow requests | Database execution time and Tailscale direct versus relay connectivity. Query traffic has no polling interval. |

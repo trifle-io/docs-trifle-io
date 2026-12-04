@@ -46,3 +46,7 @@ Timestamp format matters for `JoinedPartial` and `JoinedSeparated` modes, and fo
 - In `JoinedFull`, `at` is encoded as unix seconds in the joined key segment; keep key construction consistent across clients.
 - For SQLite `at` fields, use RFC3339 UTC.
 - If migrating legacy SQLite text timestamps (`YYYY-MM-DD HH:MM:SS`), rewrite to RFC3339 UTC before cross-language reuse.
+
+## Escaped value paths
+
+Unreleased: unescaped dots still separate nested fields; `\.` and `\*` select literal dots and stars. See [Value paths](/trifle-stats-go/guides/paths) for input examples, wildcard capabilities, returned names, and coordinated upgrades. Expression transponders still reject unescaped wildcard paths.

@@ -14,7 +14,17 @@ Replace `<TRIFLE_APP_URL>` with `https://app.trifle.io` or your self-hosted URL.
 
 ## Auth
 
+- **GET** requests require token permission `read=true` for the source in
+  `X-Trifle-Source-Id`. **POST**, **PUT**, and **DELETE** require `write=true`.
+- A token only reaches dashboards whose own source it has a grant for (or any, with
+  a wildcard grant). Dashboards of other sources are left out of lists and return
+  `404`.
+- Creating a dashboard for, or re-pointing one at, a source needs `write` on that
+  source. When no source is given on create, the source in `X-Trifle-Source-Id` is
+  used.
+
 `Authorization: Bearer <TOKEN>`
+`X-Trifle-Source-Id: <SOURCE_UUID>`
 
 ---
 
@@ -329,6 +339,23 @@ source | Map | optional |  | `{ "type": "database", "id": "..." }`.
 ```json
 { "id": "ts-2", "type": "timeseries", "title": "Mix", "paths": ["organic", "paid", "referral"], "chart_type": "line", "normalized": true, "legend": true, "y_label": "%" }
 ```
+
+@tab Timeseries Smoothed
+```json
+{
+  "id": "ts-smoothed",
+  "type": "timeseries",
+  "title": "Orders and moving average",
+  "chart_type": "line",
+  "legend": true,
+  "series": [
+    { "kind": "path", "path": "orders", "label": "Orders", "visible": true },
+    { "kind": "expression", "expression": "moving_avg(a, 5)", "label": "5-bucket average", "visible": true }
+  ]
+}
+```
+
+Formula rows reference earlier rows as `a`, `b`, `c`. Timeseries, Table, and KPI formulas support `moving_avg`, `moving_median`, `ewma`, and `trend_line`. See the [timeline function reference](/trifle-app/guides/widgets#timeline-formula-functions) for arguments, gaps, wildcard behavior, and evaluation rules.
 
 @tab Category
 ```json
