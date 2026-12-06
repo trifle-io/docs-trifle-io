@@ -69,3 +69,4 @@ func main() {
 - [Transponders](/trifle-stats-go/transponders)
 - [Aggregators](/trifle-stats-go/aggregators)
 - [Formatters](/trifle-stats-go/formatters)
+- [`trifle-stats-go` skill for coding agents](/trifle-skills#choose-a-skill)

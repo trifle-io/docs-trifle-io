@@ -6,6 +6,8 @@ nav_order: 2
 
 # API Endpoints
 
+For examples of the same workflow over HTTP and the CLI, see the [`trifle-api` skill](/trifle-skills#choose-a-skill).
+
 Base URL depends on your deployment.
 
 :::tabs

@@ -55,3 +55,4 @@ Trifle::Traces.tracer.wrapup
 - [Callbacks](/trifle-traces/callbacks)
 - [Middleware](/trifle-traces/middleware)
 - [Guides](/trifle-traces/guides)
+- [`trifle-traces-ruby` skill for coding agents](/trifle-skills#choose-a-skill)

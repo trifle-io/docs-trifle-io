@@ -49,3 +49,4 @@ stats = Trifle::Stats.values(key: 'event::uploads', from: from, to: Time.now.utc
 - [Getting Started](/trifle-stats-rb/getting_started)
 - [Usage](/trifle-stats-rb/usage)
 - [Drivers](/trifle-stats-rb/drivers)
+- [`trifle-stats-ruby` skill for coding agents](/trifle-skills#choose-a-skill)

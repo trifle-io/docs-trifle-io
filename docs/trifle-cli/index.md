@@ -23,6 +23,7 @@ For agent bootstrap flows, use:
 - [Usage](/trifle-cli/usage)
 - [Traces commands](/trifle-cli/usage#traces)
 - [MCP server](/trifle-cli/mcp)
+- [`trifle-api` skill for coding agents](/trifle-skills#choose-a-skill)
 - [Changelog](/trifle-cli/changelog)
 
 ## Example

@@ -42,7 +42,7 @@ trifle metrics get --driver sqlite --db ./stats.db --key event::signup --granula
 
 # Skills
 
-Agent skills that teach AI coding agents (Claude Code, Codex, Cursor, and others) how to use Trifle effectively. Install a skill and your agent knows how to structure metrics payloads, trace execution flow, and run CLI analytics — following best practices out of the box. Available at [github.com/trifle-io/skills](https://github.com/trifle-io/skills). [Read more](/trifle-skills/).
+Use `trifle-api` to work with the App HTTP API or CLI. To add metrics or execution tracing to your code, choose a language-specific Stats or Traces skill with its shared concepts. [Browse and install Trifle Skills](/trifle-skills).
 
 ---
 
