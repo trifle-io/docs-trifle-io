@@ -58,7 +58,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/zine.css">
+  <% zine_version = Digest::SHA256.file(File.join(settings.root, 'docs', 'zine.css')).hexdigest[0, 12] %>
+  <link rel="stylesheet" href="/zine.css?v=<%= zine_version %>">
   <style>
     <%= Rouge::Themes::Base16.new.render %>
 

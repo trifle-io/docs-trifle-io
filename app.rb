@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'bundler/setup'
+require 'digest'
 require 'trifle/docs'
 require 'puma'
 require_relative './lib/markdown_shortcodes'
