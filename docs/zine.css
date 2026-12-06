@@ -599,6 +599,9 @@ code, pre{font-family:var(--font-mono)}
   background:var(--paper-lo);text-align:left;
 }
 .prose th,.prose td{border:1px solid var(--hairline-mid);padding:.55rem .8rem}
+@media (min-width:640px){
+  .prose #choose-a-skill + table td:first-child{white-space:nowrap}
+}
 
 /* ============================================================
    COOKIE CONSENT — restyle injected UI (site-preferences.js)
