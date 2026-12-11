@@ -58,7 +58,8 @@ Any `cleanup: false` attachment preserves the path even if attached again.
 Callback-only setups, the Null data driver, and direct driver `write_artifact`
 calls leave source files under your control. Ignored live traces clean
 already-uploaded sources; ignored deferred traces retain their sources.
-Cleanup failures are logged without failing a persisted trace. Jobs terminated
+Cleanup failures produce a warning by default and follow the configured
+[`error_mode`](/trifle-traces-ex/configuration#recording-errors). Jobs terminated
 before wrapup may leave files behind; there is no background sweep.
 
 Messages over `payload_size_limit` are automatically stored as text artifacts

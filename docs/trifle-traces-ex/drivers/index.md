@@ -41,7 +41,9 @@ writes one payload part and one final index record.
 - Counters advance only after the payload part succeeds, preventing duplicate
   counts on retry.
 - Ignored trace deletion is best-effort for payload data after the index entry
-  is removed.
+  is removed under the default policy.
+
+Configure how recording failures surface with [`error_mode`](/trifle-traces-ex/configuration#recording-errors).
 
 ## Custom drivers
 

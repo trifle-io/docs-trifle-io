@@ -79,12 +79,10 @@ end
 
 ## Error handling
 
-Persistence failures are never swallowed:
-
 - `liftoff` and `wrapup` failures raise by default.
-- `bump` failures re-queue the drained entries; the next flush retries them, so a transient storage error degrades into fewer, larger parts instead of losing data.
+- `bump` failures retain pending entries for the next flush.
 
-Override `config.error_handler` (receives `error, tracer, phase`) to report to your error tracker instead.
+Configure how recording failures surface with [`error_mode`](/trifle-traces/configuration#recording-errors).
 
 ## Next steps
 

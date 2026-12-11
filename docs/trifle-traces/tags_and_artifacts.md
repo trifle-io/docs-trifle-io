@@ -64,7 +64,8 @@ preserves it. Callback-only setups, the Null data driver, and direct driver
 clean already-uploaded sources at wrapup; ignored deferred traces keep their
 sources because nothing was uploaded.
 
-Cleanup failures are logged without failing an already-persisted trace. Jobs
+Cleanup failures produce a warning by default and follow the configured
+[`error_mode`](/trifle-traces/configuration#recording-errors). Jobs
 terminated before wrapup may leave source files behind; there is no background
 sweep. Payload serialization, gzip, and oversized-message offload use memory
 and do not create local temporary files.
