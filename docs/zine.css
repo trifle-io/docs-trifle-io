@@ -524,6 +524,13 @@ code, pre{font-family:var(--font-mono)}
   color:var(--ink-70);text-decoration:none;text-align:left;
   background:none;border:none;padding:0;cursor:pointer;
 }
+.footer nav .footer-sub{
+  font-family:var(--font-mono);font-size:10px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--ink-50);
+  margin-top:.7rem;
+}
+.footer nav .footer-sub:first-child{margin-top:0}
+.footer nav .footer-more{margin-top:.7rem;font-weight:800;color:var(--ink)}
 .footer nav a:hover, .footer nav button:hover{color:var(--teal-ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 .footer-bottom{
   border-top:2px dashed var(--hairline);

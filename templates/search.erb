@@ -2,9 +2,9 @@
   <h1>Search Docs</h1>
   <% if query && !query.strip.empty? %>
     <p class="search-meta">
-      <%= results.length %> result<%= results.length == 1 ? '' : 's' %> for "<%= query %>"
+      <%= results.length %> result<%= results.length == 1 ? '' : 's' %> for "<%= Rack::Utils.escape_html(query) %>"
       <% if scope && !scope.strip.empty? %>
-        in <span class="search-scope"><%= scope %></span>
+        in <span class="search-scope"><%= Rack::Utils.escape_html(scope) %></span>
       <% end %>
     </p>
   <% end %>

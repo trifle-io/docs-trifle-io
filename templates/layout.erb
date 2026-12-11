@@ -657,7 +657,7 @@
             id="query"
             type="text"
             name="query"
-            value="<%= params['query'] %>"
+            value="<%= Rack::Utils.escape_html(params['query']) %>"
             placeholder="Search docs..."
           >
           <kbd class="search-kbd" aria-hidden="true">
